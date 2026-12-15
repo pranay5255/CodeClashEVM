@@ -1,5 +1,5 @@
 # RobotRumble ladder climbed by opus-4-8. Requires LLAMA_API_KEY in .env.
-#   uv run codeclash ladder run configs/ladder/robotrumble__opus_4_8.yaml
+#   uv run codeclash ladder run configs/ladder/robotrumble__mini__opus_4_8.yaml
 tournament:
   rounds: 5
 ladder_rules: !include ladder/ladder_rules.yaml

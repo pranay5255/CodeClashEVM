@@ -1,0 +1,23 @@
+# BattleSnake ladder climbed by Claude Code (opus-5-5). Requires ANTHROPIC_API_KEY in .env (or a machine
+# profile, see docs/usage/cli-agents.md) and a Linux build of `claude`.
+#   uv run codeclash ladder run configs/ladder/battlesnake__cc__opus_5_5.yaml
+tournament:
+  rounds: 5
+ladder_rules: !include ladder/ladder_rules.yaml
+game:
+  name: BattleSnake
+  sims_per_round: 250
+  args:
+    width: 11
+    height: 11
+    browser: false
+player:
+  agent: claude
+  name: cc-opus-5-5
+  branch_init: human/pambrose/pambrose-kotlin
+  config:
+    <<: !include cli/default.yaml
+    model: claude-opus-5-5
+  push: True
+prompts: !include ladder/ladder_prompt.yaml
+ladder: !include ladder/rungs/battlesnake.yaml

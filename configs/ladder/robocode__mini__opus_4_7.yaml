@@ -1,5 +1,5 @@
-# RoboCode ladder climbed by gpt-5-5. Requires LLAMA_API_KEY in .env.
-#   uv run codeclash ladder run configs/ladder/robocode__gpt_5_5.yaml
+# RoboCode ladder climbed by opus-4-7. Requires LLAMA_API_KEY in .env.
+#   uv run codeclash ladder run configs/ladder/robocode__mini__opus_4_7.yaml
 tournament:
   rounds: 5
 ladder_rules: !include ladder/ladder_rules.yaml
@@ -12,11 +12,11 @@ game:
   record_ratio: 1
 player:
   agent: mini
-  name: gpt-5-5
+  name: opus-4-7
   branch_init: human/technischeinformatica/tearsofsteel
   config:
     agent: !include mini/default.yaml
-    model: !include mini/models/llama_gpt_5_5.yaml
+    model: !include mini/models/llama_opus_4_7.yaml
   push: True
 prompts: !include ladder/ladder_prompt.yaml
 ladder: !include ladder/rungs/robocode.yaml

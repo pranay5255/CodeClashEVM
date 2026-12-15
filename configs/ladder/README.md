@@ -41,8 +41,10 @@ Each arena has a few kinds of config in this folder:
 
 - `make_<arena>.yaml` — the round-robin used to **build** the ladder (`ladder make`), running PvP tournaments across all pairs of human bots to rank them.
 - `<arena>.yaml` — the **run** config (`ladder run`): a climber ascends the ranked ladder rung by rung until it loses.
-- `<arena>__<model>.yaml` — per-model run configs (e.g. `battlesnake__opus_4_8.yaml`) that swap in a specific model via `model: !include mini/models/llama_<model>.yaml`.
-- `rungs/<arena>.yaml` — the ranked opponent list (worst first, strongest last), shared by both `<arena>.yaml` and every `<arena>__<model>.yaml` through `ladder: !include ladder/rungs/<arena>.yaml`. Edit the ladder in this one file and every config for that arena picks it up.
+- `<arena>__<harness>__<model>.yaml` — per-model run configs that swap in a specific agent harness and model:
+  - `<arena>__mini__<model>.yaml` (e.g. `battlesnake__mini__opus_4_8.yaml`): mini-SWE-agent, with the model from `model: !include mini/models/llama_<model>.yaml` (a local, gitignored folder).
+  - `<arena>__cc__<model>.yaml` (e.g. `battlesnake__cc__opus_5_5.yaml`): Claude Code (`agent: claude`, see [docs/usage/cli-agents.md](../../docs/usage/cli-agents.md)).
+- `rungs/<arena>.yaml` — the ranked opponent list (worst first, strongest last), shared by both `<arena>.yaml` and every `<arena>__<harness>__<model>.yaml` through `ladder: !include ladder/rungs/<arena>.yaml`. Edit the ladder in this one file and every config for that arena picks it up.
 
 ## Ladder advancement rule (`ladder_rules`)
 

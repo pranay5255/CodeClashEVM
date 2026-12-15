@@ -15,13 +15,13 @@ uv run codeclash ladder make configs/ladder/make_battlesnake.yaml
 Then send a model up it:
 
 ```bash
-uv run codeclash ladder run configs/ladder/battlesnake__opus_4_8.yaml
+uv run codeclash ladder run configs/ladder/battlesnake__mini__opus_4_8.yaml
 ```
 
 Resume an interrupted climb from its log dir (needs `push: True`):
 
 ```bash
-uv run codeclash ladder run configs/ladder/battlesnake__opus_4_8.yaml -r logs/<user>/LadderTournament...
+uv run codeclash ladder run configs/ladder/battlesnake__mini__opus_4_8.yaml -r logs/<user>/LadderTournament...
 ```
 
 Options: `-c/--cleanup`, `-o/--output-dir`, `-s/--suffix`, `-k/--keep-containers`, `-r/--resume`.

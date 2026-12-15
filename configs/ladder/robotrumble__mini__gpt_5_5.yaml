@@ -1,5 +1,5 @@
 # RobotRumble ladder climbed by gpt-5-5. Requires LLAMA_API_KEY in .env.
-#   uv run codeclash ladder run configs/ladder/robotrumble__gpt_5_5.yaml
+#   uv run codeclash ladder run configs/ladder/robotrumble__mini__gpt_5_5.yaml
 tournament:
   rounds: 5
 ladder_rules: !include ladder/ladder_rules.yaml

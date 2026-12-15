@@ -1,5 +1,5 @@
-# CoreWar ladder climbed by sonnet-5. Requires LLAMA_API_KEY in .env.
-#   uv run codeclash ladder run configs/ladder/corewar__sonnet_5.yaml
+# CoreWar ladder climbed by gemini-3-5-flash. Requires LLAMA_API_KEY in .env.
+#   uv run codeclash ladder run configs/ladder/corewar__mini__gemini_3_5_flash.yaml
 tournament:
   rounds: 5
 ladder_rules: !include ladder/ladder_rules.yaml
@@ -8,11 +8,11 @@ game:
   sims_per_round: 2000
 player:
   agent: mini
-  name: sonnet-5
+  name: gemini-3-5-flash
   branch_init: human/pspace
   config:
     agent: !include mini/default.yaml
-    model: !include mini/models/llama_sonnet_5.yaml
+    model: !include mini/models/llama_gemini_3_5_flash.yaml
   push: True
 prompts: !include ladder/ladder_prompt.yaml
 ladder: !include ladder/rungs/corewar.yaml
