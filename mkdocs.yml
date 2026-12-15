@@ -68,6 +68,7 @@ nav:
     - "Quick Start": quickstart.md
     - "PvP Tournament": usage/pvp.md
     - "Ladder Tournament": usage/ladder.md
+    - "Claude Code & Codex Agents": usage/cli-agents.md
     - API Reference:
       - "reference/index.md"
       - Arenas:
