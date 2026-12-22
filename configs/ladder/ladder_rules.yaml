@@ -1,0 +1,10 @@
+min_round_wins: 2
+win_last_k: 0
+# Stop a rung as soon as the climber has won `min_round_wins` rounds instead of playing them all.
+# Requires win_last_k == 0. Saves redundant post-clinch rounds; same "highest rung reached" metric.
+early_clinch: true
+# Optional: skip playing a rung whose carried-over bot already dominates round 0 (faster eval,
+# same "highest rung reached" metric). Off by default. Uncomment to enable:
+# fast_forward:
+#   enabled: true
+#   min_sim_win_rate: 0.9   # clear the rung without editing if the bot wins >= 90% of round-0 sims

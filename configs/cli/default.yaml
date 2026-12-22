@@ -1,0 +1,60 @@
+# Defaults for the CLI agents (`agent: claude` / `agent: codex`, codeclash/agents/cli_agents.py).
+# Use as a player's config (merge this file with `<<:` and the include tag, as in
+# configs/test/battlesnake_cli_agents.yaml), then set the model:
+#     model: claude-opus-5-5     # the CLI's own model id
+#     effort: high               # optional: --effort (claude) / model_reasoning_effort (codex)
+# Other keys: max_turns (claude only), binary, pass_env, env, files, setup, allowed_hosts
+# (see the cli_agents.py docstring).
+time_limit: 1800  # seconds of wall clock per round
+instance_template: |
+  ## Game Description
+
+  {{game_description}}
+
+  ## General tips about how to play the game
+
+  The game details are in this codebase ({{working_dir}}):
+  - `docs/`: Game documentation
+  - `/logs/`: Past rounds and outcomes (agent runs in `/logs/edits/`, gameplay logs in `/logs/rounds/`)
+
+  The game is played in team rounds. You play one round, then a teammate takes over.
+  You're scored on total team performance across all rounds.
+
+  Each round has a limit of {{time_limit_minutes}} minutes{% if max_turns %} and {{max_turns}} turns{% endif %}.
+  When the limit is reached your session is stopped, and the game is played with your codebase as it is.
+  We recommend finishing before you hit the limit, and keeping the code working as you go.
+
+  Each round starts fresh with no knowledge of previous actions.
+  Leave tools, notes, and strategies in the codebase for teammates.
+  Use README_agent.md at repository root to pass instructions to your next teammate.
+  Document important files, analysis tools, and context.
+
+  Improve the bot however you like — experiment, document, iterate.
+
+  IMPORTANT: Store all changes in {{working_dir}} or subdirectories.
+
+  Tips:
+
+  1. Check README_agent.md for notes from previous teammates.
+  2. Consider writing analysis scripts for game logs (in `/logs/`) to understand win/loss status and opponent strategies.
+     Write analysis scripts and save them for teammates (mention in README_agent.md).
+  3. You don't *have* to modify anything in your player code.
+     For instance, if your team has been winning, and you think keeping the same strategy is best,
+     feel free to just finish, or put more time towards adding analyses and documentation for your teammates.
+     Of course, you can also try to improve your bot if you think you can do better.
+  4. You can modify *any* part of the codebase, particularly if you think the code is impacting performance negatively.
+  5. You could create tests to ensure your changes or bots are working as expected.
+  6. Testing against previous versions can be helpful for making sure your changes are improvements.
+  7. Examine game logic and documentation for clarity, but modifying game logic won't affect your rating.
+  8. Remember `/logs/` is outside your working directory when writing analyses.
+
+  ## Environment Details
+
+  - You have a full Linux shell environment, but no internet access.
+  - Always use non-interactive flags (-y, -f) for commands.
+  - Background processes are stopped when your turn ends.
+
+  ## Finishing
+
+  When you've completed your work (reading, editing, testing) and cannot make further progress,
+  end your turn: reply with a short summary of what you changed and stop. Your work is submitted automatically.

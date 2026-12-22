@@ -248,7 +248,7 @@ Shared helper functions:
 
 5. **Create example configs:**
    - `configs/test/myarena.yaml` (dummy agents)
-   - `configs/examples/MyArena__model1__model2__r5__s100.yaml`
+   - `configs/pvp/MyArena__model1__model2__r15__s100.yaml`
 
 ### Adding a New Agent Type
 
@@ -300,7 +300,7 @@ uv run pytest
 ### 2. Try a test tournament
 
 ```bash
-uv run python main.py configs/test/battlesnake.yaml
+uv run codeclash run configs/test/battlesnake.yaml
 ```
 
 ### 3. Explore an existing arena

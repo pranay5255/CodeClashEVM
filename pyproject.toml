@@ -21,8 +21,7 @@ classifiers = [
 ]
 dependencies = [
     "litellm",
-    "mini-swe-agent",
-    "portkey-ai",
+    "mini-swe-agent>=2.4,<3",
     "python-dotenv",
     "ghapi",
     "flask",
@@ -32,7 +31,12 @@ dependencies = [
     "unidiff",
     "trueskill",
     "cdifflib",
+    "typer",
+    "zstandard",  # decompress Halite2/3 .hlt replay files
 ]
+
+[project.scripts]
+codeclash = "codeclash.cli.app:main"
 
 [project.optional-dependencies]
 dev = [
@@ -43,6 +47,8 @@ dev = [
     "ruff",
     "Werkzeug",
     "frozen-flask",
+    "anthropic",
+    "matplotlib",  # analysis plots + elo ranking (codeclash.analysis)
 ]
 aws = [
     "boto3",
@@ -205,3 +211,4 @@ line-ending = "auto"
 [tool.typos.default.extend-words]
 # Don't correct the surname "Teh"
 ba = "ba"
+mis = "mis"

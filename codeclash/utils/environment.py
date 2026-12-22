@@ -1,4 +1,5 @@
 import logging
+import os
 import shutil
 import subprocess
 import tempfile
@@ -9,10 +10,49 @@ from minisweagent.environments.docker import DockerEnvironment
 # Patterns to exclude when copying between containers
 COPY_EXCLUDE_PATTERNS = [".git", "__pycache__"]
 
+# Secret env vars whose values must never be recorded in command output / trajectories.
+_SECRET_ENV_VARS = ("GITHUB_TOKEN", "LLAMA_API_KEY")
+
+
+def redact_secrets(text: str | None) -> str | None:
+    """Replace known secret values with a placeholder so they never land in recorded output."""
+    if not text:
+        return text
+    for var in _SECRET_ENV_VARS:
+        val = os.getenv(var)
+        if val and val in text:
+            text = text.replace(val, f"<REDACTED_{var}>")
+    return text
+
+
+def _scratch_dir() -> str | None:
+    """Local scratch dir for staging `docker cp` transfers. Defaults to the system temp dir.
+    Override with CODECLASH_TMPDIR (e.g. on AWS Batch, where the default temp dir misbehaves)."""
+    override = os.getenv("CODECLASH_TMPDIR")
+    if override:
+        Path(override).mkdir(parents=True, exist_ok=True)
+    return override
+
+
+class ClashDockerEnvironment(DockerEnvironment):
+    """DockerEnvironment that also accepts a plain command string.
+
+    mini-swe-agent v2's `execute` takes an action dict (`{"command": ...}`), but CodeClash's
+    arena code calls `execute("some shell command")` directly. Normalize so both work.
+    """
+
+    def execute(self, action: str | dict, cwd: str = "", *, timeout: int | None = None) -> dict:
+        if isinstance(action, str):
+            action = {"command": action}
+        result = super().execute(action, cwd, timeout=timeout)
+        if isinstance(result, dict) and result.get("output"):
+            result["output"] = redact_secrets(result["output"])
+        return result
+
 
 def assert_zero_exit_code(result: dict, *, logger: logging.Logger | None = None) -> dict:
     if result.get("returncode", 0) != 0:
-        msg = f"Command failed with exit code {result.get('returncode')}:\n{result.get('output')}"
+        msg = f"Command failed with exit code {result.get('returncode')}:\n{redact_secrets(result.get('output'))}"
         if logger is not None:
             logger.error(msg)
         raise RuntimeError(msg)
@@ -34,10 +74,7 @@ def copy_between_containers(
     print(
         f"Copy between containers: {src_container.container_id}:{src_path} -> {dest_container.container_id}:{dest_path}"
     )
-    # Some weird stuff happening on AWS where /tmp doesn't work properly
-    dir = Path.home() / "tmp"
-    dir.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(dir=dir) as temp_dir:
+    with tempfile.TemporaryDirectory(dir=_scratch_dir()) as temp_dir:
         temp_path = Path(temp_dir) / Path(src_path).name
 
         # Copy from source container to temporary local directory
@@ -151,10 +188,7 @@ def create_file_in_container(
     Create a file with given content on a Docker container.
     Uses a temporary file on the local filesystem for the transfer.
     """
-    # Some weird stuff happening on AWS where /tmp doesn't work properly
-    dir = Path.home() / "tmp"
-    dir.mkdir(parents=True, exist_ok=True)
-    with tempfile.NamedTemporaryFile(mode="w", delete=True, suffix=".tmp", dir=dir) as tmp_file:
+    with tempfile.NamedTemporaryFile(mode="w", delete=True, suffix=".tmp", dir=_scratch_dir()) as tmp_file:
         tmp_file.write(content)
         tmp_file.flush()  # Ensure content is written to disk
         tmp_file_path = Path(tmp_file.name)

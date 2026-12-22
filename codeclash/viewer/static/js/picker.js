@@ -503,7 +503,7 @@ async function fillTextareaWithAWSSubmitCommands() {
     // Format output as AWS submit commands
     const commands = successfulResults.map(
       (result) =>
-        `aws/run_job.py -- aws/docker_and_sync.sh python main.py configs/main/${result.config_name}`,
+        `aws/run_job.py -- aws/docker_and_sync.sh codeclash run configs/pvp/${result.config_name}`,
     );
     textarea.value = commands.join("\n");
 
@@ -840,7 +840,7 @@ function shouldRowBeVisible(row) {
     const dateElement = row.querySelector(".date-text");
     if (dateElement) {
       const dateText = dateElement.textContent.trim();
-      // Extract just the MM/DD part
+      // Extract just the date part (before the time)
       const rowDate = dateText.split(" ")[0];
       if (rowDate !== selectedDate) {
         return false;
@@ -1065,7 +1065,7 @@ function handleModelTagClick(event, modelName) {
 
 function handleDateClick(event, dateText) {
   event.stopPropagation();
-  // Extract just the YYYY-MM-DD part
+  // Extract just the date part (before the time)
   const date = dateText.trim().split(" ")[0];
 
   // Toggle date filter - if already selected, clear it

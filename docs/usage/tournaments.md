@@ -5,7 +5,7 @@ This guide covers everything you need to know about running CodeClash tournament
 ## CLI Reference
 
 ```bash
-uv run python main.py <config_path> [options]
+uv run codeclash run <config_path> [options]
 ```
 
 ### Arguments
@@ -19,7 +19,6 @@ uv run python main.py <config_path> [options]
 | Flag | Short | Description |
 |------|-------|-------------|
 | `--cleanup` | `-c` | Clean up game environment after running |
-| `--push` | `-p` | Push each agent's final codebase to a new GitHub repository |
 | `--output-dir PATH` | `-o PATH` | Custom output directory (default: `logs/<username>/`) |
 | `--suffix TEXT` | `-s TEXT` | Suffix to append to the output folder name |
 | `--keep-containers` | `-k` | Keep Docker containers after games/agents finish (useful for debugging) |
@@ -28,18 +27,15 @@ uv run python main.py <config_path> [options]
 
 ```bash
 # Basic run
-uv run python main.py configs/examples/BattleSnake__claude-sonnet-4-5-20250929__o3__r5__s1000.yaml
+uv run codeclash run configs/pvp/BattleSnake__claude-sonnet-4-5-20250929__o3__r15__s1000.yaml
 
 # Keep containers for debugging
-uv run python main.py configs/test/battlesnake.yaml -k
+uv run codeclash run configs/test/battlesnake.yaml -k
 
 # Custom output directory with suffix
-uv run python main.py configs/examples/BattleSnake__claude-sonnet-4-5-20250929__o3__r5__s1000.yaml \
+uv run codeclash run configs/pvp/BattleSnake__claude-sonnet-4-5-20250929__o3__r15__s1000.yaml \
     -o ./my_experiments \
     -s experiment1
-
-# Push final codebases to GitHub
-uv run python main.py configs/examples/BattleSnake__claude-sonnet-4-5-20250929__o3__r5__s1000.yaml -p
 ```
 
 ## Configuration Anatomy
@@ -56,6 +52,7 @@ tournament:
 game:
   name: BattleSnake            # Arena name (must match registered arena)
   sims_per_round: 1000         # Number of game simulations per round
+  sim_concurrency: 20          # Optional: simulations to run in parallel (default per arena)
   args:                        # Arena-specific arguments
     width: 11
     height: 11
@@ -119,6 +116,7 @@ Include paths are relative to the `configs/` directory.
 |-------|------|-------------|
 | `name` | string | Arena name (BattleSnake, CoreWar, Halite, etc.) |
 | `sims_per_round` | int | Number of game simulations per round |
+| `sim_concurrency` | int | Optional. Simulations to run in parallel; defaults to each arena's tuned value |
 | `args` | dict | Arena-specific arguments |
 
 #### Arena-Specific Args
@@ -149,6 +147,22 @@ Each player entry defines an AI agent:
 | `config` | dict | Agent-specific configuration |
 | `config.model` | dict | LLM model settings |
 | `config.agent` | dict | Agent behavior settings |
+| `branch_init` | string | Optional. Git branch to seed the agent's codebase from (e.g. `human/<author>/<bot>`). Defaults to the arena's starter branch. |
+| `push` | bool | Optional (default `false`). Push the agent's evolving codebase to a remote branch after each round. Requires `GITHUB_TOKEN` with write access to the arena repo. Set per-player in the config (there is no CLI flag for it). |
+| `branch` | string | Optional. Remote branch name to push to. Usually set automatically by the orchestrator (the ladder derives it from the run); defaults to `<game_id>.<name>`. |
+| `commit_label` | string | Optional. Prefix prepended to each round's git commit/tag message (otherwise just `Round N Update`). See note below. |
+
+#### Commit labels
+
+Every round, an agent's codebase is committed (and, with `push: true`, pushed) with the message `Round N Update`. The optional `commit_label` field prepends context to that message — it's a **prefix string that carries its own separator**, so the final message is simply `f"{commit_label}Round N Update"`.
+
+It's normally set **programmatically by the tournament**, not hand-written: a plain PvP run leaves it `""` (→ `Round 1 Update`), while a **ladder** run sets it per rung so history reads like:
+
+```
+Rung 2/50 (nessegrev-julia, elo #49) — Round 1 Update
+```
+
+You *can* set it per-player in the config (e.g. to tag an experiment), but most users won't need to. Leave it unset for the default `Round N Update`.
 
 #### Model Configuration
 
@@ -258,14 +272,14 @@ Example: `PvpTournament.BattleSnake.r5.s1000.p2.claude-sonnet-4-5.o3.24121014302
 
 ```bash
 # BattleSnake: Claude Sonnet 4.5 vs o3 (15 rounds)
-uv run python main.py configs/main/BattleSnake__claude-sonnet-4-5-20250929__o3__r15__s1000.yaml
+uv run codeclash run configs/pvp/BattleSnake__claude-sonnet-4-5-20250929__o3__r15__s1000.yaml
 ```
 
 ### Run all arenas for a matchup
 
 ```bash
 for arena in BattleSnake CoreWar Halite RoboCode RobotRumble; do
-    uv run python main.py "configs/main/${arena}__claude-sonnet-4-5-20250929__o3__r15__s1000.yaml"
+    uv run codeclash run "configs/pvp/${arena}__claude-sonnet-4-5-20250929__o3__r15__s1000.yaml"
 done
 ```
 
@@ -273,7 +287,7 @@ done
 
 ```bash
 # Keep containers for inspection
-uv run python main.py configs/test/battlesnake.yaml -k
+uv run codeclash run configs/test/battlesnake.yaml -k
 
 # Then inspect the container
 docker ps -a  # Find container ID
@@ -285,10 +299,10 @@ docker exec -it <container_id> /bin/bash
 
 ```bash
 # Run variant A
-uv run python main.py configs/my_config.yaml -s variantA
+uv run codeclash run configs/my_config.yaml -s variantA
 
 # Run variant B (modified config)
-uv run python main.py configs/my_config_b.yaml -s variantB
+uv run codeclash run configs/my_config_b.yaml -s variantB
 ```
 
 ### Batch run with different models
@@ -297,9 +311,9 @@ uv run python main.py configs/my_config_b.yaml -s variantB
 #!/bin/bash
 models=("claude-sonnet-4-5-20250929" "gpt-5" "gemini-2.5-pro")
 for model in "${models[@]}"; do
-    config="configs/main/BattleSnake__${model}__o3__r15__s1000.yaml"
+    config="configs/pvp/BattleSnake__${model}__o3__r15__s1000.yaml"
     if [ -f "$config" ]; then
-        uv run python main.py "$config"
+        uv run codeclash run "$config"
     fi
 done
 ```

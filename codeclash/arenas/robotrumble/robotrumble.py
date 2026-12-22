@@ -1,4 +1,5 @@
 import json
+import re
 import shlex
 import subprocess
 from collections import Counter
@@ -10,8 +11,16 @@ from codeclash.constants import RESULT_TIE
 
 DEFAULT_SIMS = 100
 MAP_EXT_TO_HEADER = {
-    "js": "function robot(state, unit) {",
-    "py": "def robot(state, unit):",
+    "js": ["function robot(state, unit) {"],
+    "py": ["def robot(state, unit):", "def robot(state: State, unit: Obj)"],
+}
+# Recognizes a valid `robot(state, unit)` entry point regardless of type annotations, return
+# hints, or extra whitespace (e.g. `def robot(state, unit) -> Action:` or
+# `def robot(state: State, unit: Obj) -> Optional[Action]:`). The MAP_EXT_TO_HEADER strings
+# above stay as the human-readable examples shown in the validation error message.
+MAP_EXT_TO_SIGNATURE_RE = {
+    "js": re.compile(r"function\s+robot\s*\(\s*state\b[^)]*,\s*unit\b[^)]*\)"),
+    "py": re.compile(r"def\s+robot\s*\(\s*state\b[^)]*,\s*unit\b[^)]*\)"),
 }
 ROBOTRUMBLE_HIDDEN_EXEC = ".codeclash_exec"
 
@@ -63,7 +72,7 @@ NOTE: Please ensure that your code runs efficiently (under 60 seconds). Code tha
         cmd = f"{self.run_cmd_round} {shlex.join(args)}"
         self.logger.info(f"Running game: {cmd}")
 
-        with ThreadPoolExecutor(8) as executor:
+        with ThreadPoolExecutor(self.game_config.get("sim_concurrency", 8)) as executor:
             # Submit all simulations to the thread pool
             futures = [
                 executor.submit(self._run_single_simulation, agents, idx, cmd)
@@ -155,12 +164,14 @@ NOTE: Please ensure that your code runs efficiently (under 60 seconds). Code tha
             return False, "There should be a `robot.js` or `robot.py` file"
         agent.environment.execute(f'echo "robot.{ext}" > {ROBOTRUMBLE_HIDDEN_EXEC}')
 
-        # Check that the robot function is defined
-        header = MAP_EXT_TO_HEADER[ext]
-        if header not in agent.environment.execute(f"cat robot.{ext}")["output"]:
+        # Check that the robot function is defined. Match on a signature regex (tolerant of type
+        # annotations, return hints, and whitespace) rather than an exact substring, so a valid
+        # entry point like `def robot(state, unit) -> Action:` is not spuriously rejected.
+        if not MAP_EXT_TO_SIGNATURE_RE[ext].search(agent.environment.execute(f"cat robot.{ext}")["output"]):
+            headers = "\n- ".join(MAP_EXT_TO_HEADER[ext])
             return (
                 False,
-                f"robot.{ext} does not contain the required robot function. It should be defined as '{header}'.",
+                f"robot.{ext} does not contain the required robot function. It should be defined as one of: '{headers}'.",
             )
         test_run_cmd = f"{self.run_cmd_round} robot.{ext} robot.{ext} -t 1"
         try:

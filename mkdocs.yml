@@ -66,20 +66,26 @@ nav:
   - Docs:
     - "About": index.md
     - "Quick Start": quickstart.md
+    - "PvP Tournament": usage/pvp.md
+    - "Ladder Tournament": usage/ladder.md
+    - "Claude Code & Codex Agents": usage/cli-agents.md
     - API Reference:
       - "reference/index.md"
       - Arenas:
         - "CodeGame (Abstract)": "reference/arenas/game.md"
         - "BattleCode": "reference/arenas/battlecode.md"
         - "BattleSnake": "reference/arenas/battlesnake.md"
+        - "Bomberland": "reference/arenas/bomberland.md"
         - "Bridge": "reference/arenas/bridge.md"
         - "CoreWar": "reference/arenas/corewar.md"
+        - "CybORG": "reference/arenas/cyborg.md"
         - "Halite": "reference/arenas/halite.md"
         - "Halite II": "reference/arenas/halite2.md"
         - "Halite III": "reference/arenas/halite3.md"
         - "HuskyBench": "reference/arenas/huskybench.md"
         - "RoboCode": "reference/arenas/robocode.md"
         - "RobotRumble": "reference/arenas/robotrumble.md"
+        - "SCML": "reference/arenas/scml.md"
         - "DummyArena": "reference/arenas/dummy.md"
       - Player:
         - "Player (Abstract)": "reference/player/player.md"

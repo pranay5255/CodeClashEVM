@@ -30,11 +30,15 @@ class Player(ABC):
         self.environment = environment
         self.game_context = game_context
         self.push = config.get("push", False)
+        # Force the branch push (used on ladder resume, to overwrite an interrupted rung's partial
+        # pushes). Safe here because a run's push branch has a single writer.
+        self._force_push = config.get("force_push", False)
         self.logger = get_logger(
             self.name,
             log_path=self.game_context.log_local / "players" / self.name / "player.log",
             emoji="👤",
         )
+        self._branch_name = config.get("branch", f"{self.game_context.id}.{self.name}")
         self._metadata = {
             "name": self.name,
             "player_unique_id": self._player_unique_id,
@@ -46,10 +50,6 @@ class Player(ABC):
             "agent_stats": {},  # mapping round -> agent stats
         }
 
-        if branch := config.get("branch_init"):
-            self.logger.info(f"Checking out branch {branch}")
-            assert_zero_exit_code(self.environment.execute(f"git checkout {branch}"), logger=self.logger)
-
         if self.push:
             self.logger.info("Will push agent gameplay as branch to remote repository after each round")
             token = os.getenv("GITHUB_TOKEN")
@@ -60,6 +60,53 @@ class Player(ABC):
                 f"git remote add origin https://x-access-token:{token}@github.com/{GH_ORG}/{self.game_context.name}.git",
             ]:
                 assert_zero_exit_code(self.environment.execute(cmd), logger=self.logger)
+
+        # Handle branch initialization
+        if branch_init := config.get("branch_init"):
+            # Fetch, then check out the initial branch (creating a tracking branch if needed).
+            assert_zero_exit_code(
+                self.environment.execute(f"git fetch origin && git checkout {branch_init}"),
+                logger=self.logger,
+            )
+            self.logger.info(f"Checked out initial branch {branch_init}")
+
+        if self._branch_name != branch_init:
+            self.logger.info(f"Switching to branch {self._branch_name} for pushing changes")
+            if branch_init:
+                # Start the push branch at branch_init. get_environment() pre-created a
+                # same-named branch at the default branch; a plain checkout would revert the
+                # working tree to it, so use -B to re-point it at the current HEAD.
+                assert_zero_exit_code(
+                    self.environment.execute(f"git checkout -B {self._branch_name}"),
+                    logger=self.logger,
+                )
+            else:
+                # Resume the branch if a previous rung/round pushed it to the remote, else create it.
+                # Reset the local branch to the fetched remote tip with -B.
+                assert_zero_exit_code(self.environment.execute("git fetch origin"), logger=self.logger)
+                if (
+                    self.environment.execute(f"git rev-parse --verify --quiet origin/{self._branch_name}").get(
+                        "returncode", 1
+                    )
+                    == 0
+                ):
+                    assert_zero_exit_code(
+                        self.environment.execute(f"git checkout -B {self._branch_name} origin/{self._branch_name}"),
+                        logger=self.logger,
+                    )
+                else:
+                    self.logger.info(f"Branch {self._branch_name} doesn't exist on remote, creating it")
+                    assert_zero_exit_code(
+                        self.environment.execute(f"git checkout -B {self._branch_name}"),
+                        logger=self.logger,
+                    )
+
+        # SECURITY: the container's clone carries every opponent's branch + round tags
+        # (origin/human/*, <uuid>-round-N) — an agent can `git show` them to copy solutions.
+        # After the starting codebase is checked out, strip git so there is no path to opponent
+        # code during the agent's turn. Local commits still work; push re-adds origin transiently.
+        if self.push:
+            self._isolate_git()
 
     # --- Main methods ---
 
@@ -103,9 +150,15 @@ class Player(ABC):
         self._write_changes_to_file(round=round)
 
         if self.push:
+            token = os.getenv("GITHUB_TOKEN")
+            force = " --force" if self._force_push else ""
+            # origin is absent during the agent's turn (see _isolate_git); re-add it only to push,
+            # then remove it again so the next round's agent still can't reach opponent code.
             for cmd in [
-                f"git push origin {self._branch_name}",
+                f"git remote add origin https://x-access-token:{token}@github.com/{GH_ORG}/{self.game_context.name}.git",
+                f"git push{force} -u origin {self._branch_name}",
                 "git push origin --tags",
+                "git remote remove origin",
             ]:
                 assert_zero_exit_code(self.environment.execute(cmd), logger=self.logger)
             self.logger.info(f"Pushed {self.name} commit history to remote repository (branch {self._branch_name})")
@@ -146,19 +199,20 @@ class Player(ABC):
 
     # --- Helper methods ---
 
+    def _round_message(self, round: int) -> str:
+        """Commit/tag message for a round. The tournament sets ``commit_label`` on the player config —
+        a prefix that carries its own separator (the ladder sets ``"Rung 2/50 (opponent, elo #49) — "``;
+        PvP sets ``""``). Pure concatenation, no per-mode branching here."""
+        return f"{self.config['commit_label']}Round {round} Update"
+
     def _tag_round(self, round: int) -> None:
         """Git tag the codebase at the given round."""
         tag = self._get_round_tag_name(round)
         assert_zero_exit_code(
-            self.environment.execute(f"git tag -a {tag} -m 'Round {round} Update'"),
+            self.environment.execute(f"git tag -a {tag} -m '{self._round_message(round)}'"),
             logger=self.logger,
         )
         self._metadata["round_tags"][round] = tag
-
-    @property
-    def _branch_name(self) -> str:
-        """Get the branch name for the agent's codebase."""
-        return f"{self.game_context.id}.{self.name}"
 
     def _get_round_tag_name(self, round: int) -> str:
         """Get git tag name for the version of the codebase at the given round."""
@@ -172,12 +226,32 @@ class Player(ABC):
         )
         return out["output"].strip()
 
+    def _isolate_git(self) -> None:
+        """Strip the git remote + all remote-tracking refs and tags so the agent cannot read
+        opponents' pushed code (origin/human/*, <uuid>-round-N). The local working branch and its
+        history remain, so the agent can still commit; push (post_run_hook) re-adds origin briefly.
+        Best-effort — failures here must not abort a run."""
+        for cmd in [
+            "git remote remove origin",
+            "git for-each-ref --format='%(refname)' refs/remotes refs/tags | xargs -r -n1 git update-ref -d",
+            "git reflog expire --expire=now --all",
+            "git gc --prune=now --quiet",
+            "rm -f .git/FETCH_HEAD .git/ORIG_HEAD",
+        ]:
+            self.environment.execute(cmd)
+        self.logger.info("Isolated git: removed origin + opponent branches/tags + FETCH_HEAD (anti-cheat)")
+
     def _commit(self) -> None:
         """Commit changes to the agent's codebase."""
         r = self.game_context.round
+        unstage_binaries = (
+            "git diff --cached --numstat | awk -F'\\t' '$1==\"-\" && $2==\"-\" {print $3}' "
+            "| xargs -r -d '\\n' git reset -q HEAD --"
+        )
         for cmd in [
             "git add -A",
-            f"git commit --allow-empty -m 'Round {r} Update'",
+            unstage_binaries,
+            f"git commit --allow-empty -m '{self._round_message(r)}'",
         ]:
             assert_zero_exit_code(self.environment.execute(cmd), logger=self.logger)
         self._tag_round(r)

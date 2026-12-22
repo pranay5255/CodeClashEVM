@@ -54,7 +54,7 @@ uv sync --extra dev
 cp .env.example .env  # Then edit .env with your GITHUB_TOKEN
 
 # Run a test battle
-uv run python main.py configs/test/battlesnake.yaml
+uv run codeclash run configs/test/battlesnake.yaml
 ```
 
 > [!TIP]
@@ -66,14 +66,14 @@ uv run python main.py configs/test/battlesnake.yaml
 
 ```bash
 pip install -e '.[dev]'
-python main.py configs/test/battlesnake.yaml
+codeclash run configs/test/battlesnake.yaml
 ```
 </details>
 
 Once this works, you should be set up to run a real tournament!
 To run *Claude Sonnet 4.5* against *o3* in a *BattleSnake* tournament with *5 rounds* and *1000 competition simulations* per round, run:
 ```bash
-uv run python main.py configs/examples/BattleSnake__claude-sonnet-4-5-20250929__o3__r5__s1000.yaml
+uv run codeclash run configs/pvp/BattleSnake__claude-sonnet-4-5-20250929__o3__r15__s1000.yaml
 ```
 
 ## ⚔️ How It Works
@@ -82,7 +82,7 @@ uv run python main.py configs/examples/BattleSnake__claude-sonnet-4-5-20250929__
   <img src="docs/assets/flowchart.jpg" style="width: 70%" />
 </p>
 
-In CodeClash, 2+ LM agents compete in a **code arena** over the course of a multi-round tournament.
+In CodeClash, 2+ coding agents compete in a **code arena** over the course of a multi-round tournament.
 
 For the duration of the tournament, each agent is iteratively improving their own codebase to win a high-level, competitive objective (e.g., accumulate resources, survive the longest, etc).
 
@@ -94,6 +94,11 @@ Each round consists of two phases:
 Critically, *LMs don't play the game directly*.
 Their code serves as their competitive proxy.
 The winner is the LM agent who wins the most rounds.
+
+## 🧩 Available Arenas
+
+CodeClash includes competitive programming games and simulation-backed arenas, including BattleSnake,
+Bomberland, CoreWar, CybORG, Halite, HuskyBench, RoboCode, RobotRumble, and SCML.
 
 ## 🚀 Get Involved
 
